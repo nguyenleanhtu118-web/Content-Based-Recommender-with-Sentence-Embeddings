@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SemanticNewsRec — Content-Based News Recommender with Sentence Embeddings</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261211" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">SemanticNewsRec</h1>
+          <p class="brand-subtitle" data-i18n="brandSubtitle">Transformer Sentence Embeddings &bull; User Profiles &bull; Cold-Start Discovery</p>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <span id="dataset-badge" class="pill pill-neutral" data-i18n="loadingDataset">Loading dataset...</span>
+        <span id="encoder-badge" class="pill pill-indigo" data-i18n="loadingEncoder">Initializing model...</span>
+        <a href="#benchmark-section" class="pill pill-outline" data-i18n="benchmarkLink">Benchmark Metrics</a>
+       <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-btn" data-lang="vi" type="button">VI</button>
+          <button class="lang-btn active" data-lang="en" type="button">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Search Hero -->
+    <section class="search-hero">
+      <div class="search-box-wrap">
+        <span class="search-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </span>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Search news semantically (e.g., 'artificial intelligence', 'soccer', 'stock market')..."
+          autocomplete="off"
+        />
+        <button id="clear-search-btn" class="btn-ghost hidden" type="button" data-i18n="clearBtn">Clear</button>
+        <button id="search-btn" class="btn-primary" type="button" data-i18n="searchBtn">Semantic Search</button>
+      </div>
+      <div class="sample-queries">
+        <span class="sample-label" data-i18n="scopeLabel">Scope:</span>
+        <select id="search-scope" class="input-select input-select-xs">
+          <option value="hybrid" selected data-i18n="scopeHybrid">Full (Dataset + Live Web)</option>
+          <option value="live" data-i18n="scopeLive">Live Web News Only</option>
+          <option value="catalog" data-i18n="scopeCatalog">Dataset Catalog Only</option>
+        </select>
+        <span class="sample-label" data-i18n="tryLabel">Try:</span>
+        <button class="chip-query" data-query="artificial intelligence and semiconductor chips" data-i18n="chip1">AI &amp; semiconductor chips</button>
+        <button class="chip-query" data-query="bank interest rates and stock market" data-i18n="chip2">Rates &amp; stock market</button>
+        <button class="chip-query" data-query="solar energy and climate change" data-i18n="chip3">Solar energy</button>
+        <button class="chip-query" data-query="soccer and sports analytics" data-i18n="chip4">Soccer &amp; sports</button>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Workspace -->
+    <section class="workspace-grid">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <!-- Mode Switcher -->
+        <div class="panel">
+          <div class="segmented-tabs" role="tablist">
+            <button class="tab-btn active" data-mode="warm" role="tab" data-i18n="tabWarm">Warm User</button>
+            <button class="tab-btn" data-mode="cold" role="tab" data-i18n="tabCold">Cold Start</button>
+            <button class="tab-btn" data-mode="new_item" role="tab" data-i18n="tabNewItem">+ New Item</button>
+          </div>
+
+          <!-- Warm User Panel -->
+          <div id="panel-warm" class="tab-panel active">
+            <label class="field-label" for="user-select" data-i18n="selectUserLabel">Select User Profile</label>
+            <select id="user-select" class="input-select"></select>
+            <div id="user-tags" class="mini-tags"></div>
+
+            <div class="history-header">
+              <span class="field-label" data-i18n="historyLabel">Recent Reading History</span>
+              <span id="history-count" class="muted-count">0 articles</span>
+            </div>
+            <div id="history-list" class="history-list"></div>
+          </div>
+
+          <!-- Cold Start Simulator Panel -->
+          <div id="panel-cold" class="tab-panel">
+            <p class="panel-desc" data-i18n="coldDesc">
+              Simulate a brand-new user with <strong>zero reading history</strong>. Pick onboarding topics or describe interests to generate recommendations immediately.
+            </p>
+            <label class="field-label" data-i18n="coldTopicsLabel">Onboarding Topics</label>
+            <div id="cold-categories" class="topic-chips"></div>
+
+            <label class="field-label" for="cold-query" data-i18n="coldPromptLabel">Optional Interest Prompt</label>
+            <textarea
+              id="cold-query"
+              class="input-textarea"
+              rows="2"
+              placeholder="e.g., semiconductor chips, quantum computing, clean energy..."
+            ></textarea>
+
+            <button id="cold-submit-btn" class="btn-primary btn-full" type="button" data-i18n="coldBtn">
+              Generate Cold-Start Feed
+            </button>
+          </div>
+
+          <!-- Item Cold-Start Panel -->
+          <div id="panel-new_item" class="tab-panel">
+            <p class="panel-desc" data-i18n="newItemDesc">
+              Demonstrate <strong>Item Cold Start</strong>: add an unseen article with zero clicks and index it for search immediately.
+            </p>
+            <label class="field-label" for="new-item-title" data-i18n="newTitleLabel">Article Headline</label>
+            <input id="new-item-title" class="input-text" type="text" placeholder="e.g., New solid-state battery technology doubles electric vehicle range" />
+
+            <label class="field-label" for="new-item-category" data-i18n="newCategoryLabel">Category</label>
+            <select id="new-item-category" class="input-select"></select>
+
+            <label class="field-label" for="new-item-abstract" data-i18n="newAbstractLabel">Abstract / Summary</label>
+            <textarea
+              id="new-item-abstract"
+              class="input-textarea"
+              rows="3"
+              placeholder="Enter a concise summary for the new article..."
+            ></textarea>
+
+            <label class="field-label" for="new-item-url" data-i18n="newUrlLabel">Article URL (optional)</label>
+            <input id="new-item-url" class="input-text" type="url" placeholder="https://..." />
+
+            <button id="add-item-btn" class="btn-primary btn-full" type="button" data-i18n="addItemBtn">
+              Index &amp; Make Discoverable
+            </button>
+            <div id="add-item-feedback" class="feedback-banner hidden"></div>
+          </div>
+        </div>
+
+        <!-- Model & Ranking Controls -->
+        <div class="panel">
+          <div class="panel-title-row">
+            <h2 class="panel-title" data-i18n="controlsTitle">Model &amp; Ranking Controls</h2>
+          </div>
+
+          <label class="field-label" data-i18n="archLabel">Retrieval Architecture</label>
+          <div class="model-toggle">
+            <button class="model-btn active" data-model="transformer" type="button">
+              <span class="model-name">Transformer</span>
+              <span class="model-sub" data-i18n="modelMainSub">Dense Embeddings</span>
+            </button>
+            <button class="model-btn" data-model="baseline" type="button">
+              <span class="model-name">TF-IDF</span>
+              <span class="model-sub" data-i18n="modelBaseSub">Lexical Baseline</span>
+            </button>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label class="field-label" for="mmr-slider" data-i18n="mmrLabel">MMR Relevance vs. Diversity (&lambda;)</label>
+              <span id="mmr-value" class="value-badge">0.70</span>
+            </div>
+            <input id="mmr-slider" type="range" min="0.30" max="1.00" step="0.05" value="0.70" />
+            <div class="slider-hints">
+              <span data-i18n="mmrLow">0.30 Diverse</span>
+              <span data-i18n="mmrHigh">1.00 Pure Relevance</span>
+            </div>
+          </div>
+
+          <div class="topk-row">
+            <label class="field-label" for="topk-select" data-i18n="topKLabel">Results (Top-K)</label>
+            <select id="topk-select" class="input-select input-select-sm">
+              <option value="6">6</option>
+              <option value="9" selected>9</option>
+              <option value="12">12</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Recommendation / Search Feed -->
+      <section class="feed-area">
+        <div class="feed-header">
+          <div>
+            <h2 id="feed-title" class="feed-title" data-i18n="defaultFeedTitle">Personalized Recommendations</h2>
+            <p id="feed-subtitle" class="feed-subtitle" data-i18n="defaultFeedSub">Ranked by recency-weighted Transformer profile + MMR re-ranking</p>
+          </div>
+          <div class="feed-telemetry">
+            <div class="telemetry-box">
+              <span class="telemetry-label" data-i18n="diversityLabel">Diversity (ILD)</span>
+              <span id="telemetry-diversity" class="telemetry-value">0.000</span>
+            </div>
+            <div class="telemetry-box">
+              <span class="telemetry-label" data-i18n="latencyLabel">Latency</span>
+              <span id="telemetry-latency" class="telemetry-value">0 ms</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="feed-grid" class="card-grid"></div>
+      </section>
+    </section>
+
+    <!-- Evaluation Metrics Snapshot -->
+    <section id="benchmark-section" class="benchmark-panel">
+      <div class="benchmark-header">
+        <div>
+          <h2 class="panel-title-lg" data-i18n="benchTitle">Offline Evaluation Snapshot (Baseline vs. Transformer + MMR)</h2>
+          <p class="panel-desc" data-i18n="benchDesc">Precision@k, NDCG@k, Coverage@k, and Diversity@k computed on the active dataset.</p>
+        </div>
+        <div class="benchmark-actions">
+          <select id="bench-split-select" class="input-select input-select-xs">
+            <option value="test" selected data-i18n="benchSplitTest">Test Split</option>
+            <option value="validation" data-i18n="benchSplitVal">Validation Split</option>
+          </select>
+          <select id="bench-k-select" class="input-select input-select-xs">
+            <option value="5">k = 5</option>
+            <option value="10" selected>k = 10</option>
+            <option value="20">k = 20</option>
+          </select>
+          <button id="re-evaluate-btn" class="btn-outline-primary btn-xs" type="button" data-i18n="reEvaluateBtn">Re-run Evaluation</button>
+          <span id="benchmark-status-pill" class="pill pill-neutral">Checking evaluation results...</span>
+        </div>
+      </div>
+      <div id="benchmark-content" class="benchmark-content">
+        <p class="panel-desc">Loading evaluation metrics from API server...</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>SemanticNewsRec &mdash; Content-Based News Recommender with Sentence Embeddings</span>
+      <span>Built with PyTorch, Hugging Face Transformers, Scikit-Learn &amp; FastAPI</span>
+    </div>
+  </footer>
+
+  <!-- Article Reader Modal -->
+  <div id="article-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-topbar">
+        <div class="modal-badges">
+          <span id="modal-category" class="cat-badge">news</span>
+          <span id="modal-subcat" class="subcat-label"></span>
+          <span id="modal-id" class="muted-count"></span>
+        </div>
+        <button id="modal-close-btn" class="modal-close-btn" type="button" aria-label="Close">&times;</button>
+      </div>
+
+      <h2 id="modal-title" class="modal-title"></h2>
+      <div id="modal-reason" class="reason-pill hidden"></div>
+
+      <div id="modal-body" class="modal-body"></div>
+
+      <div class="modal-actions">
+        <a id="modal-external-link" class="btn-primary hidden" href="#" target="_blank" rel="noopener noreferrer" data-i18n="openOriginalBtn">Open Original Source ↗</a>
+        <button id="modal-mark-read-btn" class="btn-outline-primary hidden" type="button" data-i18n="markReadBtn">+ Mark as Read &amp; Update Feed</button>
+      </div>
+      <div id="modal-action-feedback" class="feedback-banner hidden"></div>
+
+      <div id="modal-web-matches-section" class="modal-related-section hidden">
+        <h3 class="modal-related-title" data-i18n="webMatchesTitle">Live Web Verification (Matching RSS News)</h3>
+        <div id="modal-web-matches-grid" class="modal-related-grid"></div>
+      </div>
+
+      <div class="modal-related-section">
+        <h3 class="modal-related-title" data-i18n="relatedArticlesTitle">Related Articles (Semantic Neighbors)</h3>
+        <div id="modal-related-grid" class="modal-related-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=20261211"></script>
+</body>
+</html>
